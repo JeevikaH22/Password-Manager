@@ -1,50 +1,15 @@
 import java.io.*;
 import java.util.*;
 
-public class PasswordManager {
+// Parent class (Base)
+class PasswordManagerBase {
+    protected static final String FILE_NAME = "passwords.csv";
+    protected static final String CHARACTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()";
+    protected static final int MAX_LENGTH = 12;
+    protected static Scanner scanner = new Scanner(System.in);
 
-    private static final String FILE_NAME = "passwords.csv";
-    private static final String CHARACTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()";
-    private static final int MAX_LENGTH = 12;
-    private static Scanner scanner = new Scanner(System.in);
-
-    public static void main(String[] args) {
-        while (true) {
-            System.out.println("\n===== Password Manager =====");
-            System.out.println("1. Generate Random Password");
-            System.out.println("2. Save Password Manually");
-            System.out.println("3. View All Saved Passwords");
-            System.out.println("4. Delete a Password");
-            System.out.println("5. Exit");
-            System.out.print("Enter your choice: ");
-
-            int choice = scanner.nextInt();
-            scanner.nextLine(); // consume newline
-
-            switch (choice) {
-                case 1:
-                    generateAndSavePassword();
-                    break;
-                case 2:
-                    saveManualPassword();
-                    break;
-                case 3:
-                    viewSavedPasswords();
-                    break;
-                case 4:
-                    deletePassword();
-                    break;
-                case 5:
-                    System.out.println("Exiting... Goodbye!");
-                    return;
-                default:
-                    System.out.println("Invalid choice. Try again.");
-            }
-        }
-    }
-
-    // Feature 1: Generate random password
-    private static String generatePassword() {
+    // Generate random password
+    protected String generatePassword() {
         Random random = new Random();
         StringBuilder password = new StringBuilder();
         for (int i = 0; i < MAX_LENGTH; i++) {
@@ -54,8 +19,8 @@ public class PasswordManager {
         return password.toString();
     }
 
-    // Option 1: Generate password and save to file
-    private static void generateAndSavePassword() {
+    // Option 1: Generate and Save
+    protected void generateAndSavePassword() {
         String password = generatePassword();
         System.out.println("Generated Password: " + password);
 
@@ -68,8 +33,8 @@ public class PasswordManager {
         System.out.println("Password saved successfully!");
     }
 
-    // Option 2: Manually enter password
-    private static void saveManualPassword() {
+    // Option 2: Save Manual
+    protected void saveManualPassword() {
         System.out.print("Enter Username: ");
         String username = scanner.nextLine();
         System.out.print("Enter App Name: ");
@@ -81,8 +46,8 @@ public class PasswordManager {
         System.out.println("Password saved successfully!");
     }
 
-    // Save data to CSV file
-    private static void saveToFile(String username, String appName, String password) {
+    // Save to File
+    protected void saveToFile(String username, String appName, String password) {
         try (FileWriter writer = new FileWriter(FILE_NAME, true)) {
             writer.write(username + "," + appName + "," + password + "\n");
         } catch (IOException e) {
@@ -90,8 +55,8 @@ public class PasswordManager {
         }
     }
 
-    // Option 3: View saved passwords
-    private static void viewSavedPasswords() {
+    // Option 3: View Passwords
+    protected void viewSavedPasswords() {
         try (BufferedReader reader = new BufferedReader(new FileReader(FILE_NAME))) {
             String line;
             System.out.println("\n=== Saved Passwords ===");
@@ -110,8 +75,8 @@ public class PasswordManager {
         }
     }
 
-    // Option 4: Delete password
-    private static void deletePassword() {
+    // Option 4: Delete Password
+    protected void deletePassword() {
         System.out.print("Enter Username of the password to delete: ");
         String username = scanner.nextLine();
         System.out.print("Enter App Name of the password to delete: ");
@@ -133,18 +98,17 @@ public class PasswordManager {
                     String fileAppName = parts[1];
 
                     if (fileUsername.equals(username) && fileAppName.equals(appName)) {
-                        found = true; // Skip writing this line (deleting it)
+                        found = true; // Skip this line
                         continue;
                     }
                 }
-                writer.println(line); // Write other lines
+                writer.println(line);
             }
         } catch (IOException e) {
             System.out.println("Error deleting password: " + e.getMessage());
             return;
         }
 
-        // Replace old file with new one
         if (inputFile.delete()) {
             tempFile.renameTo(inputFile);
         }
@@ -153,6 +117,68 @@ public class PasswordManager {
             System.out.println("Password deleted successfully!");
         } else {
             System.out.println("No matching entry found.");
+        }
+    }
+}
+
+// Thread for viewing passwords
+class ViewThread extends Thread {
+    private PasswordManagerBase manager;
+    ViewThread(PasswordManagerBase manager) {
+        this.manager = manager;
+    }
+    public void run() {
+        manager.viewSavedPasswords();
+    }
+}
+
+// Thread for deleting passwords
+class DeleteThread extends Thread {
+    private PasswordManagerBase manager;
+    DeleteThread(PasswordManagerBase manager) {
+        this.manager = manager;
+    }
+    public void run() {
+        manager.deletePassword();
+    }
+}
+
+// Child Class (Main Program)
+public class PasswordManager extends PasswordManagerBase {
+    public static void main(String[] args) {
+        PasswordManager manager = new PasswordManager();
+
+        while (true) {
+            System.out.println("\n===== Password Manager =====");
+            System.out.println("1. Generate Random Password");
+            System.out.println("2. Save Password Manually");
+            System.out.println("3. View All Saved Passwords");
+            System.out.println("4. Delete a Password");
+            System.out.println("5. Exit");
+            System.out.print("Enter your choice: ");
+
+            int choice = scanner.nextInt();
+            scanner.nextLine(); // clear buffer
+
+            switch (choice) {
+                case 1:
+                    manager.generateAndSavePassword();
+                    break;
+                case 2:
+                    manager.saveManualPassword();
+                    break;
+                case 3:
+                    new ViewThread(manager).start(); // Multithreaded view
+                    break;
+                case 4:
+                    new DeleteThread(manager).start(); // Multithreaded delete
+                    break;
+                case 5:
+                    System.out.println("Exiting... Goodbye!");
+                    return;
+                default:
+                    System.out.println("Invalid choice. Try again.");
+            }
         }
     }
 }
